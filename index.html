@@ -3329,5 +3329,24 @@ body.m-result .seg2.s-result #netOnBtn[aria-checked="true"]{background:var(--acc
 </script>
 <style>#brandSub{display:none!important}</style>
 <style>#pChoose{justify-content:flex-start!important}#pChoose #demo{margin-top:3px!important}</style>
+<script>
+// anonymous usage counts for the back office (admin.html): no names, no pictures, nothing that identifies anyone
+(function(){
+  const NS="tiruoti-silly",API="https://abacus.jasoncameron.dev/hit/"+NS+"/";
+  const day=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");};
+  const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(_){return null;}};
+  const hit=k=>{try{fetch(API+k+"-"+day(),{mode:"cors",keepalive:true}).catch(()=>{});fetch(API+k+"-all",{mode:"cors",keepalive:true}).catch(()=>{});}catch(_){}};
+  window.__track=hit;
+  hit("visit");
+  if(!ls("tr_dev")){ls("tr_dev","1");hit("newdev");}
+  if(ls("tr_day")!==day()){ls("tr_day",day());hit("dau");}
+  if(matchMedia("(display-mode: standalone)").matches)hit("openapp");
+  addEventListener("appinstalled",()=>hit("install"));
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(!b)return;
+    if(b.id==="camShot")hit("cam");else if(b.id==="saveBtn")hit("save");else if(b.id==="upBtn")hit("upload");},true);
+  let lastRes=0;new MutationObserver(()=>{if(document.body.classList.contains("m-result")&&Date.now()-lastRes>3000){lastRes=Date.now();hit("result");}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  let errs=0;addEventListener("error",()=>{if(errs++<3)hit("error");});
+})();
+</script>
 </body>
 </html>

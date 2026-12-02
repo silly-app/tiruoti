@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>תראו אותי · נתונים</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0F0F10;--card:#1C1C1F;--line:#2A2A2E;--fg:#F5F5F4;--mut:#A1A1AA;--acc:#3BE3A3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Rubik,system-ui,sans-serif;padding:20px 16px 40px;max-width:720px;margin-inline:auto}
+h1{margin:0 0 4px;font-size:24px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+button{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:8px 14px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--acc);color:#0E1411;border-color:var(--acc);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
+.k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.k b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+.k span{color:var(--mut);font-size:13px}
+.k small{display:block;color:var(--acc);font-size:12.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+h2{font-size:17px;margin:6px 0 10px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:18px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:160px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.bar i{display:block;width:100%;background:var(--acc);border-radius:5px 5px 2px 2px;min-height:2px}
+.bar em{font-style:normal;font-size:11px;color:var(--fg);font-variant-numeric:tabular-nums}
+.bar u{text-decoration:none;font-size:10.5px;color:var(--mut);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}
+th{color:var(--mut);font-weight:500;font-size:12.5px}
+td:first-child,th:first-child{text-align:right}
+.note{color:var(--mut);font-size:13px;line-height:1.5}
+.prog{color:var(--mut);font-size:13px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>תראו אותי · נתונים</h1>
+<p class="sub">כמה השתמשו באתר. אין כאן שמות או תמונות, רק ספירה.</p>
+<div class="row" role="group" aria-label="טווח">
+  <button type="button" data-d="7" aria-pressed="true">7 ימים</button>
+  <button type="button" data-d="14" aria-pressed="false">14 ימים</button>
+  <button type="button" data-d="30" aria-pressed="false">30 ימים</button>
+  <span class="prog" id="prog"></span>
+</div>
+<div class="grid" id="kpis"></div>
+<div class="chart"><h2>משתמשים בכל יום</h2><div class="bars" id="bars"></div></div>
+<div class="chart"><h2>פירוט לפי יום</h2><div style="overflow-x:auto"><table id="tbl"></table></div></div>
+<p class="note">"משתמשים" = מכשירים שונים שנכנסו באותו יום. "חדשים" = מכשיר שנכנס בפעם הראשונה. אותו אדם בשני טלפונים או דפדפנים ייספר פעמיים. הספירה התחילה ביום שהוספנו אותה.</p>
+<script>
+const NS="tiruoti-silly",API="https://abacus.jasoncameron.dev/get/"+NS+"/";
+const EV=[["dau","משתמשים"],["newdev","חדשים"],["result","תוצאות"],["save","שמירות"],["cam","צילומים"],["upload","העלאות"],["install","התקנות"],["error","שגיאות"]];
+const DAILY=["dau","newdev","result","save"];
+const cache={};let busy=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function get(k){if(k in cache)return cache[k];
+  for(let t=0;t<4;t++){try{const r=await fetch(API+k);if(r.status===404){cache[k]=0;return 0;}
+      if(r.status===429){await sleep(4000);continue;}const j=await r.json();cache[k]=+j.value||0;return cache[k];}catch(_){await sleep(1500);}}
+  return 0;}
+const dkey=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+async function load(n){
+  const my=++busy;const days=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d);}
+  const jobs=[...EV.map(([k])=>k+"-all"),...EV.map(([k])=>k+"-"+dkey(days[days.length-1])),...days.flatMap(d=>DAILY.map(k=>k+"-"+dkey(d)))];
+  let done=0;const need=jobs.filter(k=>!(k in cache));
+  for(const k of need){if(my!==busy)return;await get(k);done++;$("prog").textContent="טוען… "+Math.round(100*done/need.length)+"%";if(need.length>25)await sleep(340);}
+  if(my!==busy)return;$("prog").textContent="";
+  const today=dkey(days[days.length-1]);
+  $("kpis").innerHTML=EV.map(([k,l])=>`<div class="k"><b>${cache[k+"-all"].toLocaleString("he")}</b><span>${l} עד היום</span><small>היום: ${cache[k+"-"+today]}</small></div>`).join("");
+  const vals=days.map(d=>cache["dau-"+dkey(d)]),mx=Math.max(1,...vals);
+  $("bars").innerHTML=days.map((d,i)=>`<div class="bar" title="${d.toLocaleDateString("he")}: ${vals[i]}"><em>${vals[i]||""}</em><i style="height:${Math.round(100*vals[i]/mx)}%"></i><u>${d.getDate()}/${d.getMonth()+1}</u></div>`).join("");
+  $("tbl").innerHTML=`<tr><th>יום</th>${DAILY.map(k=>`<th>${EV.find(e=>e[0]===k)[1]}</th>`).join("")}</tr>`+
+    days.slice().reverse().map(d=>`<tr><td>${d.toLocaleDateString("he",{weekday:"short",day:"numeric",month:"numeric"})}</td>${DAILY.map(k=>`<td>${cache[k+"-"+dkey(d)]}</td>`).join("")}</tr>`).join("");
+}
+function $(id){return document.getElementById(id);}
+document.querySelectorAll("[data-d]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));load(+b.dataset.d);}));
+load(7);
+</script>
+</body>
+</html>
