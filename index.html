@@ -3325,7 +3325,14 @@ body.m-result .seg2.s-result #netOnBtn[aria-checked="true"]{background:var(--acc
 <script>
 // the site has no gallery: take its buttons and screens out of the page entirely
 ["galOpen","galView","galBig","savedToast","toGallery","galCount","camNative"].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});
-{const g=document.getElementById("stripGal");if(g){g.innerHTML="";g.setAttribute("aria-hidden","true");g.tabIndex=-1;g.style.cssText="visibility:hidden!important;pointer-events:none";}}
+{const g=document.getElementById("stripGal");if(g){ // the top corner button shares the site
+  const n=g.cloneNode(false);g.replaceWith(n);n.id="shareSite";n.setAttribute("aria-label","שיתוף האתר");
+  n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8 15.8 6.7M8.2 13.2l7.6 4.1"/></svg>';
+  const URL_="https://silly-app.github.io/tiruoti/";
+  n.addEventListener("click",async()=>{try{window.__track&&window.__track("share");}catch(_){}
+    if(navigator.share){try{await navigator.share({title:"תראו אותי",text:"תראו אותי – רואים איך תיראו עם המדבקות של Optune",url:URL_});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+    try{await navigator.clipboard.writeText(URL_);toast("הקישור הועתק");}catch(_){prompt("הקישור לאתר:",URL_);}});
+}}
 </script>
 <style>#brandSub{display:none!important}</style>
 <style>#pChoose{justify-content:flex-start!important}#pChoose #demo{margin-top:3px!important}</style>
@@ -3348,5 +3355,6 @@ body.m-result .seg2.s-result #netOnBtn[aria-checked="true"]{background:var(--acc
   let errs=0;addEventListener("error",()=>{if(errs++<3)hit("error");});
 })();
 </script>
+<style>#shareSite{visibility:visible!important;pointer-events:auto!important}</style>
 </body>
 </html>
