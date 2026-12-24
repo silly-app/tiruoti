@@ -359,7 +359,7 @@ body.edit-mode .frame .hint,body.edit-mode .status{z-index:5}
         <button type="button" class="wbtn" id="dPause" aria-label="עצור הדרכה" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
       </div>
       <input id="fileIn" class="vh" type="file" accept="image/*">
-      <input id="camIn" class="vh" type="file" accept="image/*" capture="environment">
+      <input id="camIn" class="vh" type="file" accept="image/*" capture="user">
     </div>
     <div class="camv" id="camView" hidden>
       <div class="camv-frame" id="camFrame">
@@ -1918,7 +1918,7 @@ function openPicker(inp){
     if(!left&&!(inp.files&&inp.files.length))toast("בחירת תמונות חסומה בתוך האפליקציה. פתח את הקישור בדפדפן Chrome והעלאה תעבוד.");},2500);
 }
 $("#upBtn").addEventListener("click",()=>openPicker(fileIn));
-let camStream=null,camFacing="environment"; // the back camera by default; the flip button switches to selfie
+let camStream=null,camFacing="user"; // the back camera by default; the flip button switches to selfie
 async function camOpenStream(){
   if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
   camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:camFacing},width:{ideal:1080},height:{ideal:1440}},audio:false});
@@ -1926,7 +1926,7 @@ async function camOpenStream(){
 }
 $("#camFlip").addEventListener("click",async()=>{camFacing=camFacing==="user"?"environment":"user";try{await camOpenStream();}catch(e){camFacing=camFacing==="user"?"environment":"user";try{await camOpenStream();}catch(_){}toast("אין מצלמה נוספת בטלפון הזה");}});
 async function openSelfie(){
-  const cv=$("#camView");camFacing="environment";
+  const cv=$("#camView");camFacing="user";
   try{await camOpenStream();}
   catch(e){camStream=null;$("#tipsView").hidden=false;return;}
   cv.hidden=false;$("#pChoose").hidden=true;
