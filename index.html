@@ -1130,8 +1130,23 @@ function buildPhotoBald(){
   // the face: never borrow texture from it
   const fcx=P.cx*S,fcy=P.cy*S,frx=P.rx*S*(illus?1.05:0.99),fry=P.ry*S*(illus?1.08:0.99),cr=Math.cos(P.rot),sr=Math.sin(P.rot);
   const inFace=(x,y)=>{const dx=x-fcx,dy=y-fcy,u=(dx*cr+dy*sr)/frx,v=(-dx*sr+dy*cr)/fry;return u*u+v*v<1;};
+  // loose strands: pixels of the hair's own colour close to the hair, above the eyes and outside the face
+  { const cs=[[],[],[]];for(let i=0;i<N;i+=2){if(!hole[i])continue;const x=i%w,y=(i/w)|0;if(inFace(x,y))continue;const q=ycc(orig[i*4],orig[i*4+1],orig[i*4+2]);cs[0].push(q[0]);cs[1].push(q[1]);cs[2].push(q[2]);}
+    if(cs[0].length>40){const md=a=>a.sort((p,q)=>p-q)[a.length>>1],hc=[md(cs[0]),md(cs[1]),md(cs[2])];
+      const D=Math.round(Math.max(w,h)*0.05),INF=1e9,dist=new Float32Array(N).fill(INF);
+      for(let i=0;i<N;i++)if(hole[i])dist[i]=0;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;let v=dist[i];if(x>0)v=Math.min(v,dist[i-1]+1);if(y>0)v=Math.min(v,dist[i-w]+1);dist[i]=v;}
+      for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;let v=dist[i];if(x<w-1)v=Math.min(v,dist[i+1]+1);if(y<h-1)v=Math.min(v,dist[i+w]+1);dist[i]=v;}
+      const cr2=Math.cos(P.rot),sr2=Math.sin(P.rot),eyeY=(x,y)=>{const dx=x/S-P.cx,dy=y/S-P.cy;return (-dx*sr2+dy*cr2)/P.ry;};
+      const add=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(hole[i]||dist[i]>D||inFace(x,y)||eyeY(x,y)>P.ev+0.05)continue;
+        if(cdist(ycc(orig[i*4],orig[i*4+1],orig[i*4+2]),hc)<26)add.push(i);}
+      // only thin strands: a pixel whose surroundings are mostly the same colour is a dark wall or a doorway, not a hair
+      const cand=new Uint8Array(N);for(const i of add)cand[i]=1;
+      const thin=add.filter(i=>{const x=i%w,y=(i/w)|0;let c=0,n=0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;n++;c+=cand[yy*w+xx];}return c<n*0.45;});
+      let holeN=0;for(let i=0;i<N;i++)holeN+=hole[i];
+      if(thin.length<holeN*0.15)for(const i of thin)hole[i]=1;}}
   // grow the hole a little so stray strands at the hair's edge go too (never into the face)
-  for(let k=0;k<4;k++){const g=hole.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!hole[i]&&(hole[i-1]||hole[i+1]||hole[i-w]||hole[i+w])&&(k<2||!inFace(x,y)))g[i]=1;}hole.set(g);}
+  for(let k=0;k<6;k++){const g=hole.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!hole[i]&&(hole[i-1]||hole[i+1]||hole[i-w]||hole[i+w])&&(k<2||!inFace(x,y)))g[i]=1;}hole.set(g);}
   // 1) smooth base colour: onion-peel fill
   const set=new Uint8Array(N);for(let i=0;i<N;i++)set[i]=hole[i]?0:1;
   let layer=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!set[i]&&((x>0&&set[i-1])||(x<w-1&&set[i+1])||(y>0&&set[i-w])||(y<h-1&&set[i+w])))layer.push(i);}
@@ -1139,8 +1154,9 @@ function buildPhotoBald(){
   while(layer.length&&guard++<3000){
     const vals=[];
     for(const i of layer){const x=i%w,y=(i/w)|0;let r=0,gg=0,b=0,n=0;
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(set[j]){r+=d[j*4];gg+=d[j*4+1];b+=d[j*4+2];n++;}}
-      vals.push(n?[r/n,gg/n,b/n]:[128,128,128]);}
+      const fIn=inFace(x,y);let r2=0,g2=0,b2=0,n2=0;
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(set[j]){r+=d[j*4];gg+=d[j*4+1];b+=d[j*4+2];n++;if(fIn&&inFace(xx,yy)){r2+=d[j*4];g2+=d[j*4+1];b2+=d[j*4+2];n2++;}}}
+      vals.push(n2?[r2/n2,g2/n2,b2/n2]:n?[r/n,gg/n,b/n]:[128,128,128]);}
     const next=[],inN=new Uint8Array(N);
     layer.forEach((i,k)=>{d[i*4]=vals[k][0];d[i*4+1]=vals[k][1];d[i*4+2]=vals[k][2];set[i]=1;});
     for(const i of layer){const x=i%w,y=(i/w)|0;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&!set[j]&&!inN[j]){inN[j]=1;next.push(j);}}
@@ -1234,6 +1250,30 @@ function buildPhotoBald(){
   { const hm=document.createElement("canvas");hm.width=w;hm.height=h;const hx=hm.getContext("2d"),hd=hx.createImageData(w,h);
     for(let i=0;i<N;i++)if(hole[i])hd.data[i*4+3]=255;hx.putImageData(hd,0,0);
     fx.globalCompositeOperation="destination-in";fx.imageSmoothingQuality="high";fx.filter=`blur(${Math.max(1,Math.round(W/500))}px)`;fx.drawImage(hm,0,0,W,H);fx.filter="none";}
+  // the filled skin (temples, scalp) gets the real fine texture of this person's forehead, so it isn't a smooth smear
+  try{
+    const cr3=Math.cos(P.rot),sr3=Math.sin(P.rot),T=Math.max(6,Math.round(Math.min(w,h)*0.07));let tx0=-1,ty0=-1;
+    const free=(x0,y0)=>{if(x0<0||y0<0||x0+T>=w||y0+T>=h)return false;for(let y=y0;y<y0+T;y++)for(let x=x0;x<x0+T;x++){if(hole[y*w+x]||!inFace(x,y))return false;}return true;};
+    outer:for(const v of [-0.3,-0.4,-0.22,-0.5])for(const u of [0,-0.12,0.12,-0.22,0.22]){const vv=P.ev+v,X=P.cx+(u*P.rx)*cr3-(vv*P.ry)*sr3,Y=P.cy+(u*P.rx)*sr3+(vv*P.ry)*cr3;
+      const x0=Math.round(X*S-T/2),y0=Math.round(Y*S-T/2);if(free(x0,y0)){tx0=x0;ty0=y0;break outer;}}
+    if(tx0>=0){
+      const Tf=Math.round(T/S),fx0=Math.round(tx0/S),fy0=Math.round(ty0/S);
+      const tc=document.createElement("canvas");tc.width=Tf;tc.height=Tf;const tg=tc.getContext("2d",{willReadFrequently:true});tg.drawImage(src,fx0,fy0,Tf,Tf,0,0,Tf,Tf);
+      const bc=document.createElement("canvas");bc.width=Tf;bc.height=Tf;const bg=bc.getContext("2d",{willReadFrequently:true});bg.filter=`blur(${Math.max(2,Math.round(Tf/12))}px)`;bg.drawImage(tc,-Tf,0);bg.drawImage(tc,Tf,0);bg.drawImage(tc,0,-Tf);bg.drawImage(tc,0,Tf);bg.drawImage(tc,0,0);bg.filter="none";
+      const td=tg.getImageData(0,0,Tf,Tf),bd=bg.getImageData(0,0,Tf,Tf).data;
+      for(let i=0;i<td.data.length;i+=4){const l=(td.data[i]+td.data[i+1]+td.data[i+2]-bd[i]-bd[i+1]-bd[i+2])/3;const g=Math.max(0,Math.min(255,128+l*1.1));td.data[i]=td.data[i+1]=td.data[i+2]=g;td.data[i+3]=255;}
+      tg.putImageData(td,0,0);
+      // mirrored tiles: no visible seams
+      const mt=document.createElement("canvas");mt.width=Tf*2;mt.height=Tf*2;const mg=mt.getContext("2d");
+      mg.drawImage(tc,0,0);mg.save();mg.translate(Tf*2,0);mg.scale(-1,1);mg.drawImage(tc,0,0);mg.restore();mg.save();mg.translate(0,Tf*2);mg.scale(1,-1);mg.drawImage(tc,0,0);mg.restore();mg.save();mg.translate(Tf*2,Tf*2);mg.scale(-1,-1);mg.drawImage(tc,0,0);mg.restore();
+      const lay=document.createElement("canvas");lay.width=W;lay.height=H;const lg=lay.getContext("2d");lg.fillStyle=lg.createPattern(mt,"repeat");lg.fillRect(0,0,W,H);
+      const fm=document.createElement("canvas");fm.width=w;fm.height=h;const fmx=fm.getContext("2d"),fmd=fmx.createImageData(w,h);
+      for(let i=0;i<N;i++){const x=i%w,y=(i/w)|0;if(hole[i]&&inFace(x,y))fmd.data[i*4+3]=255;}fmx.putImageData(fmd,0,0);
+      lg.globalCompositeOperation="destination-in";lg.imageSmoothingQuality="high";lg.filter=`blur(${Math.max(1,Math.round(W/300))}px)`;lg.drawImage(fm,0,0,W,H);lg.filter="none";
+      fx.globalCompositeOperation="overlay";fx.drawImage(lay,0,0);fx.globalCompositeOperation="source-over";
+      // keep only the hole (overlay may have touched nothing else, but stay exact)
+    }
+  }catch(e){console.warn(e);}
   pbctx.drawImage(fc,0,0);
 }
 
@@ -1450,9 +1490,12 @@ function segmentOnce(seg){const r=seg.segment(src);const ms=r.confidenceMasks||[
 const userC=document.createElement("canvas"),uctx=userC.getContext("2d");
 function userSync(x0,y0,w,h){if(userC.width!==W||userC.height!==H){userC.width=W;userC.height=H;}uctx.clearRect(x0,y0,w,h);uctx.drawImage(maskC,x0,y0,w,h,x0,y0,w,h);}
 function protectFace(ctx){ // never treat the face below the brows (or a beard) as head hair
-  ctx.save();ctx.globalCompositeOperation="destination-out";ctx.translate(P.cx,P.cy);ctx.rotate(P.rot);
-  ctx.beginPath();ctx.rect(-P.rx*1.3,(P.ev-0.12)*P.ry,P.rx*2.6,P.ry*2.4);ctx.clip();
-  ctx.beginPath();ctx.ellipse(0,0,P.rx*0.84,P.ry*1.02,0,0,7);ctx.fill();ctx.restore();
+  const t=document.createElement("canvas");t.width=W;t.height=H;const g=t.getContext("2d");
+  g.translate(P.cx,P.cy);g.rotate(P.rot);
+  g.beginPath();g.rect(-P.rx*1.3,(P.ev-0.12)*P.ry,P.rx*2.6,P.ry*2.4);g.clip();
+  g.beginPath();g.ellipse(0,0,P.rx*0.84,P.ry*1.02,0,0,7);g.fill();
+  ctx.save();ctx.globalCompositeOperation="destination-out";ctx.filter=`blur(${Math.max(1,Math.round(P.rx*0.05))}px)`;ctx.drawImage(t,0,0);ctx.filter="none";
+  ctx.drawImage(t,0,0,W,H);ctx.restore(); // the solid core stays protected; only the border is soft
 }
 // a bald head has nothing above it: whatever belongs to the person above the eyes and outside the face
 // (a bun, a ponytail, dyed hair the hair model missed) is hair too, and so is what hangs beside the face
@@ -1811,6 +1854,7 @@ async function loadFile(f,rest){
     catch(e){img=await createImageBitmap(f);}
     const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
     if(Math.min(iw,ih)<40||Math.max(iw,ih)/Math.min(iw,ih)>4){toast("התמונה קטנה או צרה מדי. נסו תמונה אחרת.");return;}
+    if(iw>ih*1.05){toast("צריך תמונה לאורך, כשהטלפון עומד. נסו תמונה אחרת.");return;}
     const k=Math.min(1,1600/Math.max(iw,ih));
     W=Math.round(iw*k);H=Math.round(ih*k);src.width=W;src.height=H;sctx.fillStyle="#fff";sctx.fillRect(0,0,W,H);sctx.drawImage(img,0,0,W,H);
     illus=null;skinAuto=true;resetMask();setAutoAll();
@@ -2493,6 +2537,7 @@ galCountRefresh();
 try{new ResizeObserver(()=>{if(mode!=="choose")fit();}).observe($("#frame"));}catch(_){}
 try{new ResizeObserver(()=>{frameSize();if(mode!=="choose")fit();}).observe($("#vw"));}catch(_){}
 // save the picture as it looks now (with or without the net) straight to the phone
+window.__resultBlob=async()=>{const pb=opt.before;opt.before=false;headKey="";compose(octx);const blob=await new Promise(r=>out.toBlob(r,"image/jpeg",0.92));opt.before=pb;headKey="";dirty();return blob;};
 $("#saveBtn").addEventListener("click",async()=>{
   const pb=opt.before;opt.before=false;headKey="";compose(octx);
   const blob=await new Promise(r=>out.toBlob(r,"image/jpeg",0.92));opt.before=pb;headKey="";dirty();
@@ -3408,7 +3453,16 @@ body.m-result .seg2.s-result #netOnBtn[aria-checked="true"]{background:var(--acc
   const n=g.cloneNode(false);g.replaceWith(n);n.id="shareSite";n.setAttribute("aria-label","שיתוף האתר");
   n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8 15.8 6.7M8.2 13.2l7.6 4.1"/></svg>';
   const URL_="https://silly-app.github.io/tiruoti/";
-  n.addEventListener("click",async()=>{try{window.__track&&window.__track("share");}catch(_){}
+  const lab=()=>n.setAttribute("aria-label",document.body.classList.contains("m-result")?"שיתוף התמונה":"שיתוף האתר");lab();
+  new MutationObserver(lab).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  n.addEventListener("click",async()=>{
+    // on the result screen: share the picture itself (WhatsApp and the like)
+    if(document.body.classList.contains("m-result")&&window.__resultBlob){
+      try{window.__track&&window.__track("shareimg");}catch(_){}
+      let f=null;try{f=new File([await window.__resultBlob()],"tiruoti.jpg",{type:"image/jpeg"});}catch(_){}
+      if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(e){}return;}
+      document.getElementById("saveBtn").click();setTimeout(()=>toast("התמונה נשמרה. אפשר לשלוח אותה מהגלריה"),400);return;}
+    try{window.__track&&window.__track("share");}catch(_){}
     if(navigator.share){try{await navigator.share({title:"תראו אותי",text:"תראו אותי – רואים איך תיראו עם המדבקות של Optune",url:URL_});return;}catch(e){if(e&&e.name==="AbortError")return;}}
     try{await navigator.clipboard.writeText(URL_);toast("הקישור הועתק");}catch(_){prompt("הקישור לאתר:",URL_);}});
 }}
