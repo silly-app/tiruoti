@@ -54,12 +54,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 const NS="tiruoti-silly",API="https://abacus.jasoncameron.dev/get/"+NS+"/";
 const EV=[["dau","משתמשים"],["newdev","חדשים"],["result","תוצאות"],["save","שמירות"],["cam","צילומים"],["upload","העלאות"],["install","התקנות"],["share","שיתופים"],["error","שגיאות"]];
 const DAILY=["dau","newdev","result","save"];
-const cache={};let busy=0;
+const cache={};let busy=0,fails=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function get(k){if(k in cache)return cache[k];
   for(let t=0;t<4;t++){try{const r=await fetch(API+k);if(r.status===404){cache[k]=0;return 0;}
       if(r.status===429){await sleep(4000);continue;}const j=await r.json();cache[k]=+j.value||0;return cache[k];}catch(_){await sleep(1500);}}
-  return 0;}
+  fails++;return 0;}
 const dkey=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
 async function load(n){
   const my=++busy;const days=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d);}
@@ -67,6 +67,7 @@ async function load(n){
   let done=0;const need=jobs.filter(k=>!(k in cache));
   for(const k of need){if(my!==busy)return;await get(k);done++;$("prog").textContent="טוען… "+Math.round(100*done/need.length)+"%";if(need.length>25)await sleep(340);}
   if(my!==busy)return;$("prog").textContent="";
+  if(fails&&fails>=need.length*0.8){$("kpis").innerHTML='<div class="k" style="grid-column:1/-1"><b style="font-size:20px">שירות הספירה לא זמין כרגע</b><span>נסו לרענן בעוד כמה דקות. הספירה עצמה ממשיכה לעבוד.</span></div>';$("bars").innerHTML="";$("tbl").innerHTML="";fails=0;return;}
   const today=dkey(days[days.length-1]);
   $("kpis").innerHTML=EV.map(([k,l])=>`<div class="k"><b>${cache[k+"-all"].toLocaleString("he")}</b><span>${l} עד היום</span><small>היום: ${cache[k+"-"+today]}</small></div>`).join("");
   const vals=days.map(d=>cache["dau-"+dkey(d)]),mx=Math.max(1,...vals);
