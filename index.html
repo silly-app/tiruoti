@@ -1848,13 +1848,14 @@ async function loadFile(f,rest){
   editFrom=rest||null;tapeVar=0; // always the sticker with the round edges on the forehead
   if(!f){toast("לא נבחרה תמונה");return;}
   stopLive();closeSelfie(false);srcPix=null;srcPixKey="";
+  detTok++;setDet("busy");
   try{
     let img;
     try{img=await loadImg(await readAsDataURL(f));}
     catch(e){img=await createImageBitmap(f);}
     const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
-    if(Math.min(iw,ih)<40||Math.max(iw,ih)/Math.min(iw,ih)>4){toast("התמונה קטנה או צרה מדי. נסו תמונה אחרת.");return;}
-    if(iw>ih*1.05){toast("צריך תמונה לאורך, כשהטלפון עומד. נסו תמונה אחרת.");return;}
+    if(Math.min(iw,ih)<40||Math.max(iw,ih)/Math.min(iw,ih)>4){setDet("idle");toast("התמונה קטנה או צרה מדי. נסו תמונה אחרת.");return;}
+    if(iw>ih*1.05){setDet("idle");toast("צריך תמונה לאורך, כשהטלפון עומד. נסו תמונה אחרת.");return;}
     const k=Math.min(1,1600/Math.max(iw,ih));
     W=Math.round(iw*k);H=Math.round(ih*k);src.width=W;src.height=H;sctx.fillStyle="#fff";sctx.fillRect(0,0,W,H);sctx.drawImage(img,0,0,W,H);
     illus=null;skinAuto=true;resetMask();setAutoAll();
@@ -1863,7 +1864,7 @@ async function loadFile(f,rest){
     placeBagFromHead();B.drop=0.2;
     syncSliders();sampleSkin();hairFadeT0=performance.now()+3000;goMode("place");if(!(rest&&rest.edit&&rest.edit.P))setTimeout(scanFX,120);if(rest&&rest.edit&&rest.edit.P)await applyRest(rest);
     startDetect(rest);
-  }catch(e){toast("לא הצלחנו לפתוח את התמונה. נסו קובץ JPG או PNG.");}
+  }catch(e){setDet("idle");toast("לא הצלחנו לפתוח את התמונה. נסו קובץ JPG או PNG.");}
 }
 let lastImg=null,lastK=1,editFrom=null;
 // detection state: busy while the models run, ok only after a face was really found
@@ -1887,7 +1888,7 @@ function setDet(st){detState=st;const c=$("#detCard");if(!c)return;c.dataset.st=
   let r=$("#detRetry");if(!r){r=document.createElement("button");r.type="button";r.id="detRetry";r.textContent="נסו שוב";c.appendChild(r);
     r.addEventListener("click",()=>{mpFaceP=null;mpP=null;startDetect(detRest);});}
   r.hidden=st!=="fail";
-  const d=$("#doneBtn");if(d){d.disabled=st==="busy";d.setAttribute("aria-disabled",st==="busy"?"true":"false");}}
+  const d=$("#doneBtn");if(d){d.disabled=st==="busy";d.setAttribute("aria-disabled",st==="busy"?"true":"false");d.setAttribute("aria-label",st==="busy"?"מזהה…":"הפעל");const lb=d.querySelector("b");if(lb)lb.textContent=st==="busy"?"מזהה…":"הפעל";d.classList.toggle("busy",st==="busy");}}
 // reopening a saved picture: put back the head fit and the hand-painted hair
 async function applyRest(it){
   const e=it&&it.edit;if(!e||!e.P||!e.W)return;
@@ -2124,7 +2125,7 @@ $("#blurBtn").addEventListener("click",e=>{opt.bgMode=opt.bgMode?0:1;setPressed(
 function setCharge(p){$("#chBar").style.width=p+"%";$("#chPct").textContent=Math.round(p)+"%";}
 let charging=false,chargeT=[];
 function cancelCharge(){chargeT.forEach(clearTimeout);chargeT=[];charging=false;try{const l=fxLayer();l.innerHTML="";l.classList.remove("out");}catch(_){}}
-$("#doneBtn").addEventListener("click",()=>{if(charging)return;if(detState==="busy"){toast("רגע, עוד מזהה…");return;}charging=true;if(skinAuto)sampleSkin();setPressed($("#baBtn"),false);
+$("#doneBtn").addEventListener("click",()=>{if(charging)return;if(detState==="busy"||detState==="idle"){toast("רגע, עוד מזהה…");return;}charging=true;if(skinAuto)sampleSkin();setPressed($("#baBtn"),false);
   const l=fxLayer();l.classList.remove("out");
   l.innerHTML=`<div class="chg"><div class="chg-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="trk"/><circle cx="50" cy="50" r="44" class="arc"/></svg>
     <div class="chg-bolt"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bo" d="M13.2 2.5 5.6 13.2c-.3.4 0 .9.5.9h4.6l-1.4 7.1c-.1.6.6.9 1 .4l7.6-10.7c.3-.4 0-.9-.5-.9h-4.6l1.4-7.1c.1-.6-.6-.9-1-.4z"/></svg>
@@ -3494,7 +3495,7 @@ body.m-result .seg2.s-result #netOnBtn[aria-checked="true"]{background:var(--acc
 <style>#shareSite{visibility:visible!important;pointer-events:auto!important}</style>
 <style>#detCard[data-st="none"] .ok{background:#F5B94A}#detCard[data-st="busy"] .ok{background:transparent}
 .detspin{display:block;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(59,227,163,.3);border-top-color:#3BE3A3;animation:sp .8s linear infinite}
-#doneBtn:disabled{opacity:.45;filter:grayscale(.4)}</style>
+#doneBtn:disabled{opacity:.45;filter:grayscale(.4);pointer-events:none}</style>
 <script>setTimeout(async()=>{ // first visit: wait for the offline helper so the models are kept on the phone
   try{const sw=navigator.serviceWorker;if(sw&&!sw.controller)await Promise.race([new Promise(r=>sw.addEventListener("controllerchange",r,{once:true})),new Promise(r=>setTimeout(r,4000))]);}catch(_){}
   try{window.__mpPreload&&window.__mpPreload();}catch(_){}},1500);</script>
