@@ -1845,7 +1845,7 @@ window.addEventListener("resize",fit);
 /* ---------- load a photo (robust path: FileReader -> data URL) ---------- */
 function readAsDataURL(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f);});}
 async function loadFile(f,rest){
-  editFrom=rest||null;tapeVar=rest&&rest.edit&&rest.edit.tapeVar!=null?rest.edit.tapeVar:Math.floor(Math.random()*2);
+  editFrom=rest||null;tapeVar=0; // always the sticker with the round edges on the forehead
   if(!f){toast("לא נבחרה תמונה");return;}
   stopLive();closeSelfie(false);srcPix=null;srcPixKey="";
   try{
